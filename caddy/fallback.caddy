@@ -1,0 +1,36 @@
+# Import once at Caddyfile top level.
+(fallback-response) {
+	route {
+		header {
+			Cache-Control "no-store, max-age=0"
+			X-Robots-Tag "noindex, nofollow, noarchive"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+		}
+		rewrite * /{args[0]}.html
+		file_server {
+			root /srv/www/fallback
+			status {args[0]}
+		}
+	}
+}
+
+(fallback-503) {
+	route {
+		header Retry-After 3600
+		import fallback-response 503
+	}
+}
+
+# Only catches actual Caddy handler errors; does not intercept upstream HTTP responses.
+(fallback-upstream-errors) {
+	handle_errors 502 504 {
+		@bad_gateway expression {err.status_code} == 502
+		handle @bad_gateway {
+			import fallback-response 502
+		}
+		handle {
+			import fallback-response 504
+		}
+	}
+}
